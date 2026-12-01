@@ -18,6 +18,11 @@ def _env_list(name: str, default: list[str]) -> list[str]:
     return [part.strip() for part in raw.split(",") if part.strip()]
 
 
+def _env_flag(name: str) -> bool:
+    raw = (os.environ.get(name) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
 def default_bib_files() -> list[str]:
     """Default: every *.bib in the current working directory."""
     return sorted(str(p) for p in Path.cwd().glob("*.bib"))
@@ -41,6 +46,13 @@ class Config:
     #: Timeout in seconds for an import call.
     import_timeout: int = 90
 
+    #: Follow the library JabRef currently has focused instead of ``bib_files``.
+    #: Enabled with ``JABREF_MCP_AUTO_LIBRARY=1``.
+    auto_library: bool = False
+
+    #: Override for JabRef's java.util.prefs file (used by ``auto_library``).
+    prefs_path: str | None = None
+
     @classmethod
     def from_env(cls) -> "Config":
         return cls(
@@ -48,4 +60,6 @@ class Config:
             pdf_root=os.environ.get("JABREF_MCP_PDF_ROOT") or None,
             jabref_bin=os.environ.get("JABREF_MCP_JABREF_BIN") or None,
             import_timeout=int(os.environ.get("JABREF_MCP_IMPORT_TIMEOUT", "90")),
+            auto_library=_env_flag("JABREF_MCP_AUTO_LIBRARY"),
+            prefs_path=os.environ.get("JABREF_MCP_PREFS") or None,
         )

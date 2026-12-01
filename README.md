@@ -36,6 +36,19 @@ separate JabRef feature.
 | `JABREF_MCP_PDF_ROOT` | — | Optional base dir for resolving relative attached paths |
 | `JABREF_MCP_JABREF_BIN` | `jabref` / `JabRef` on PATH | JabRef executable or command prefix (e.g. `flatpak-spawn --host jabref`) |
 | `JABREF_MCP_IMPORT_TIMEOUT` | `90` | Import timeout (seconds) |
+| `JABREF_MCP_AUTO_LIBRARY` | off | Follow the library focused in JabRef instead of a fixed file list |
+| `JABREF_MCP_PREFS` | `~/.java/.userPrefs/org/jabref/prefs.xml` | JabRef's `java.util.prefs` file used by `JABREF_MCP_AUTO_LIBRARY` |
+
+With `JABREF_MCP_AUTO_LIBRARY=1` the library list is re-resolved before every
+read from JabRef's `lastFocused` preference (falling back to `lastEdited`, then
+the first existing entry of `recentDatabases`). Switching libraries in JabRef
+takes effect without restarting the MCP server; `JABREF_MCP_BIB_FILES` is only
+used when nothing can be detected. Flatpak builds read the same preference file
+because the sandbox shares the home directory.
+
+Libraries that have never been saved (untitled) have no file path, so they cannot
+be detected: reads keep pointing at the previously focused library, while
+`add_entry` still targets the tab open in JabRef.
 
 ## Run / install
 

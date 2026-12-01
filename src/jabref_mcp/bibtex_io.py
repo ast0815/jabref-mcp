@@ -20,6 +20,8 @@ import bibtexparser
 from bibtexparser.bibdatabase import BibDatabase, UndefinedString
 from bibtexparser.bparser import BibTexParser
 
+from .jabref_prefs import LibraryDetector
+
 # Fields that are "structural" in bibtexparser's dict representation.
 _STRUCTURAL_FIELDS = frozenset({"ENTRYTYPE", "ID"})
 
@@ -306,14 +308,52 @@ def linked_files(entry: dict, library: Library, pdf_root: str | None) -> list[Li
 
 
 class LibrarySet:
-    """Configured libraries with automatic refresh and search/lookup operations."""
+    """Configured libraries with automatic refresh and search/lookup operations.
 
-    def __init__(self, bib_files: list[str], pdf_root: str | None = None):
+    With ``auto_detect`` the library list is re-resolved from JabRef's focused
+    library before every read, so switching libraries in JabRef takes effect
+    without restarting the MCP server. Explicit ``bib_files`` then act as the
+    fallback while nothing can be detected.
+    """
+
+    def __init__(
+        self,
+        bib_files: list[str],
+        pdf_root: str | None = None,
+        *,
+        auto_detect: bool = False,
+        prefs_path: str | None = None,
+        detector: LibraryDetector | None = None,
+    ):
         self.bib_files = list(bib_files)
         self.pdf_root = pdf_root
+        self.auto_detect = auto_detect
+        self._detector = detector if detector is not None else (
+            LibraryDetector(prefs_path) if auto_detect else None
+        )
         self._lock = RLock()
         self._libraries: list[Library] | None = None
         self._signatures: list[_FileSignature] = []
+
+    @property
+    def detector(self) -> LibraryDetector | None:
+        return self._detector
+
+    def _sync_with_jabref(self) -> None:
+        """Adopt JabRef's focused library if it changed.
+
+        Caller must hold ``_lock``. Detection failures keep the current list, so
+        a closed JabRef or an unreadable preference file never empties the
+        server - ``bib_files`` remains the fallback.
+        """
+        if self._detector is None:
+            return
+        detected = self._detector.detect()
+        if not detected or self.bib_files == [detected]:
+            return
+        self.bib_files = [detected]
+        self._libraries = None
+        self._signatures = []
 
     def reload(self) -> None:
         """Re-read every configured library."""
@@ -358,6 +398,7 @@ class LibrarySet:
     def libraries(self) -> list[Library]:
         """Return a current snapshot, reparsing changed files on demand."""
         with self._lock:
+            self._sync_with_jabref()
             if self._libraries is None:
                 self.reload()
             else:
