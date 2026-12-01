@@ -19,7 +19,12 @@ SERVER_NAME = "jabref"
 def create_app(config: Config | None = None) -> FastMCP:
     """Build the MCP application for the given configuration."""
     cfg = config or Config.from_env()
-    library_set = LibrarySet(bib_files=cfg.bib_files, pdf_root=cfg.pdf_root)
+    library_set = LibrarySet(
+        bib_files=cfg.bib_files,
+        pdf_root=cfg.pdf_root,
+        auto_detect=cfg.auto_library,
+        prefs_path=cfg.prefs_path,
+    )
 
     mcp = FastMCP(SERVER_NAME)
 
@@ -34,6 +39,12 @@ def create_app(config: Config | None = None) -> FastMCP:
                 lines.append(f"  warning: {err}")
         if not lines:
             return "No libraries configured. Set JABREF_MCP_BIB_FILES (comma-separated .bib paths) or place .bib files in the working directory."
+        if library_set.auto_detect:
+            detected = library_set.detector.detect() if library_set.detector else None
+            if detected:
+                lines.append(f"source: JabRef's focused library ({detected})")
+            else:
+                lines.append("source: configured files (JabRef's focused library could not be detected)")
         return "\n".join(lines)
 
     @mcp.tool()
